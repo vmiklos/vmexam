@@ -11,6 +11,9 @@ bin/readability-avoid-auto: readability-avoid-auto.cxx Makefile
 bin/ast-matcher: ast-matcher.cxx Makefile
 	clang++ $(CLANGFLAGS) $(CLANGLIBS) -ldl -lpthread -o $@ $<
 
+bin/find-unprefixed-members: find-unprefixed-members.cxx Makefile
+	clang++ $(CLANGFLAGS) $(CLANGLIBS) -ldl -lpthread -o $@ $<
+
 demo:
 	mkdir -p clang
 	bin/readability-avoid-auto -export-fixes=clang/fixes.yaml qa/readability-avoid-auto.cxx -- -std=c++11
