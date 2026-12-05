@@ -14,6 +14,9 @@ bin/ast-matcher: ast-matcher.cxx Makefile
 bin/find-unprefixed-members: find-unprefixed-members.cxx Makefile
 	clang++ $(CLANGFLAGS) $(CLANGLIBS) -ldl -lpthread -o $@ $<
 
+bin/cpp-rename: cpp-rename.cxx Makefile
+	clang++ $(CLANGFLAGS) $(CLANGLIBS) -ldl -lpthread -o $@ $<
+
 demo:
 	mkdir -p clang
 	bin/readability-avoid-auto -export-fixes=clang/fixes.yaml qa/readability-avoid-auto.cxx -- -std=c++11
