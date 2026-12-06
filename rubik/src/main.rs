@@ -26,6 +26,9 @@ struct Shuffle {
     /// 12 sides instead of 6, also just R, D and U turns.
     #[arg(short, long)]
     megaminx: bool,
+    /// Pyraminx: U, R, L turns and their u, r, l tip variants.
+    #[arg(short, long, conflicts_with = "megaminx")]
+    pyraminx: bool,
 }
 
 /// Solves a state of the cube.
@@ -113,7 +116,10 @@ fn shuffle(args: &Shuffle) -> anyhow::Result<()> {
         Some(value) => value.as_str(),
         None => "en",
     };
-    print!("{}", rubik::shuffle(lang, args.wide, args.megaminx)?);
+    print!(
+        "{}",
+        rubik::shuffle(lang, args.wide, args.megaminx, args.pyraminx)?
+    );
     Ok(())
 }
 

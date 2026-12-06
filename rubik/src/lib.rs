@@ -12,8 +12,21 @@
 
 use rand::RngExt;
 
-fn pick_side(index: u8, lang: &str, megaminx: bool) -> String {
-    if lang == "hu" {
+fn pick_side(index: u8, lang: &str, megaminx: bool, pyraminx: bool) -> String {
+    if pyraminx {
+        match index {
+            1 => "U",
+            2 => "R",
+            3 => "L",
+            4 => "u",
+            5 => "r",
+            6 => "l",
+            _ => {
+                unreachable!();
+            }
+        }
+        .to_string()
+    } else if lang == "hu" {
         match index {
             1 => "S",
             2 => "T",
@@ -56,8 +69,15 @@ fn pick_side(index: u8, lang: &str, megaminx: bool) -> String {
 ///
 /// * `wide` - allow wide turns, useful for 4x4, not relevant for 3x3.
 /// * `megaminx` - allow megaminx turns, 3 sides and 2 kind of turns
-pub fn shuffle(lang: &str, wide: bool, megaminx: bool) -> anyhow::Result<String> {
-    Ok(shuffle_with_rng(&mut rand::rng(), lang, wide, megaminx))
+/// * `pyraminx` - allow pyraminx turns, 3 sides and 3 tips, 2 kind of turns
+pub fn shuffle(lang: &str, wide: bool, megaminx: bool, pyraminx: bool) -> anyhow::Result<String> {
+    Ok(shuffle_with_rng(
+        &mut rand::rng(),
+        lang,
+        wide,
+        megaminx,
+        pyraminx,
+    ))
 }
 
 /// Produces a scramble, using the provided RNG.
@@ -68,6 +88,7 @@ pub fn shuffle_with_rng(
     lang: &str,
     wide: bool,
     megaminx: bool,
+    pyraminx: bool,
 ) -> String {
     let mut ret: Vec<String> = Vec::new();
     let mut prev_side = "".to_string();
@@ -77,7 +98,7 @@ pub fn shuffle_with_rng(
         loop {
             // Randomly pick one side of the cube.
             let sides = if megaminx { 4 } else { 7 };
-            side = pick_side(rng.random_range(1..sides), lang, megaminx);
+            side = pick_side(rng.random_range(1..sides), lang, megaminx, pyraminx);
             if side != prev_side {
                 break;
             }
@@ -117,6 +138,15 @@ pub fn shuffle_with_rng(
                         "--"
                     }
                 }
+                _ => {
+                    unreachable!();
+                }
+            }
+            .to_string()
+        } else if pyraminx {
+            match rng.random_range(1..3) {
+                1 => "",
+                2 => "'",
                 _ => {
                     unreachable!();
                 }

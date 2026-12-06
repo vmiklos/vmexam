@@ -16,6 +16,19 @@ $ cargo run -- shuffle
 F L' B R' U R U B' L2 R' F2 U2 L' F2 D F U R' D R U' L' R2 D2
 ```
 
+### pyraminx
+
+Use `--pyraminx` to get a scramble for a Pyraminx:
+
+```
+$ cargo run -- shuffle --pyraminx
+l   L   u'  U    l'  u   l'  U    u'  R   L   u
+r   l'  L   U    l'  L'  R   l'   R'  U   l   U
+```
+
+Uppercase letters (U, R, L) describe one turn of one layer including the tip. Lowercase letters (u,
+r, l) denote turning just the tip. A `'` suffix means a counter-clockwise turn.
+
 ## solve
 
 Usage example:
