@@ -4,19 +4,19 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-anyhow = "1.0.100"
+anyhow = "1.0.105"
 dioxus = { version = "0.7.10", features = [] }
-kewb = "0.4.2"
-rand = "0.9.2"
+kewb = "0.4.3"
+rand = "0.10.4"
 rubik = { path = "../../rubik" }
 
 [dependencies.getrandom]
-version = "0.3.4"
+version = "0.4.4"
 optional = true
 features = []
 
 [dependencies.web-sys]
-version = "0.3.83"
+version = "0.3.107"
 optional = true
 features = ["Storage", "Window", "Location", "UrlSearchParams"]
 
@@ -32,3 +32,14 @@ mobile = ["dioxus/mobile", "preferences"]
 
 [build-dependencies]
 kewb = "0.4.3"
+
+# Till <https://github.com/luckasRanarison/kewb/pull/14> hits a release.
+[patch.crates-io]
+kewb = { git = "https://github.com/luckasRanarison/kewb", rev = "16efa88e8ca3088c253361c5cea29c44d3617038" }
+
+[profile.release]
+lto = true
+opt-level = "z"
+strip = "debuginfo"
+codegen-units = 1
+panic = "abort"

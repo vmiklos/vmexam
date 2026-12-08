@@ -44,6 +44,7 @@ enum Scramble {
     F2lSolved,
     OllSolved,
     Megaminx,
+    Pyraminx,
 }
 
 impl TryFrom<&str> for Scramble {
@@ -56,6 +57,7 @@ impl TryFrom<&str> for Scramble {
             "f2l-solved" => Ok(Scramble::F2lSolved),
             "oll-solved" => Ok(Scramble::OllSolved),
             "megaminx" => Ok(Scramble::Megaminx),
+            "pyraminx" => Ok(Scramble::Pyraminx),
             _ => Err(anyhow::anyhow!("invalid value: {value}")),
         }
     }
@@ -103,7 +105,8 @@ fn make_scramble_with_rng(rng: &mut impl rand::Rng, kind: Scramble) -> anyhow::R
     let lang = "en";
     let wide = kind == Scramble::Wide;
     let megaminx = kind == Scramble::Megaminx;
-    Ok(rubik::shuffle_with_rng(rng, lang, wide, megaminx))
+    let pyraminx = kind == Scramble::Pyraminx;
+    Ok(rubik::shuffle_with_rng(rng, lang, wide, megaminx, pyraminx))
 }
 
 #[cfg(feature = "web")]
@@ -208,6 +211,11 @@ pub fn app() -> Element {
                 selected: is_scramble_type_selected(scramble_type, Scramble::Megaminx),
                 value: "megaminx",
                 "megaminx"
+            }
+            option {
+                selected: is_scramble_type_selected(scramble_type, Scramble::Pyraminx),
+                value: "pyraminx",
+                "pyraminx"
             }
         }
         input {
