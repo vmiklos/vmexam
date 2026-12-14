@@ -303,3 +303,6 @@ pip3 install markdown_captions
 ### openSUSE Leap 16.0 -> openSUSE Leap 16.1 (x86-64)
 
 - the usual steps from <https://en.opensuse.org/SDB:System_upgrade> (opensuse-migration-tool)
+- the usual fix with video codecs in kdenlive: <https://en.opensuse.org/SDB:Firefox_MP4/H.264_Video_Support>
+  - `zypper -p https://download.opensuse.org/repositories/X11:/Utilities/16.1/ in simplescreenrecorder` (not in the default repo anymore)
+  - gpg key expired, so `zypper in --download=only` and `rpm --nosignature -Uvh *.rpm`
