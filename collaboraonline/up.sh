@@ -36,7 +36,7 @@ if [ "$TARGET" != online ]; then
             make distclean
         fi
         ./autogen.sh
-        make check gb_SUPPRESS_TESTS=y || make check gb_SUPPRESS_TESTS=y
+        make check gb_SUPPRESS_TESTS=y || make check gb_SUPPRESS_TESTS=y PARALLELISM=$(($(nproc)/2))
         make tags
         # distro/foo/bar -> bar
         (cd instdir && rm -rf user && ln -s $HOME/.config/collaboraofficedev/${BRANCH##*/}/user)
