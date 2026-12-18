@@ -1,6 +1,8 @@
 package hu.vmiklos.rubik_scramble;
 
 import android.annotation.SuppressLint;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.webkit.WebResourceRequest;
@@ -51,6 +53,20 @@ public class MainActivity extends AppCompatActivity
                 WebView view, WebResourceRequest request)
             {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view,
+                                                    WebResourceRequest request)
+            {
+                Uri uri = request.getUrl();
+                if ("https".equals(uri.getScheme()) &&
+                    "appassets.androidplatform.net".equals(uri.getHost()))
+                {
+                    return false;
+                }
+                startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                return true;
             }
         });
 
