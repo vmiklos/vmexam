@@ -17,20 +17,6 @@ use rand::SeedableRng as _;
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
 
-#[cfg(feature = "desktop")]
-fn main() {
-    use dioxus::desktop::tao;
-    let window = tao::window::WindowBuilder::new().with_title("rubik-scramble");
-    dioxus::LaunchBuilder::new()
-        .with_cfg(
-            dioxus::desktop::Config::new()
-                .with_window(window)
-                .with_menu(None),
-        )
-        .launch(app);
-}
-
-#[cfg(not(feature = "desktop"))]
 fn main() {
     dioxus::launch(app);
 }
@@ -109,50 +95,22 @@ fn make_scramble_with_rng(rng: &mut impl rand::Rng, kind: Scramble) -> anyhow::R
     Ok(rubik::shuffle_with_rng(rng, lang, wide, megaminx, pyraminx))
 }
 
-#[cfg(feature = "web")]
 fn local_storage_set_item(key: &str, value: &str) {
     let storage = web_sys::window().unwrap().local_storage().unwrap().unwrap();
     storage.set(key, value).unwrap();
 }
 
-#[cfg(feature = "web")]
 fn local_storage_get_item(key: &str) -> Option<String> {
     let storage = web_sys::window().unwrap().local_storage().unwrap().unwrap();
     storage.get(key).unwrap()
 }
 
 /// Reads the `seed` URL parameter, if any, e.g. `/?seed=42`.
-#[cfg(feature = "web")]
 fn get_seed() -> Option<u64> {
     let window = web_sys::window()?;
     let search = window.location().search().ok()?;
     let pairs = web_sys::UrlSearchParams::new_with_str(&search).ok()?;
     pairs.get("seed")?.parse().ok()
-}
-
-/// No URL parameters on non-web targets.
-#[cfg(not(feature = "web"))]
-fn get_seed() -> Option<u64> {
-    None
-}
-
-#[cfg(target_os = "android")]
-const APP_INFO: preferences::AppInfo = preferences::AppInfo {
-    name: "rubik-scramble",
-    author: "vmiklos",
-};
-
-#[cfg(target_os = "android")]
-fn local_storage_set_item(key: &str, value: &str) {
-    value.to_string().save(&APP_INFO, key).unwrap()
-}
-
-#[cfg(target_os = "android")]
-fn local_storage_get_item(key: &str) -> Option<String> {
-    match String::load(&APP_INFO, key) {
-        Ok(value) => Some(value),
-        Err(_) => None,
-    }
 }
 
 fn is_font_size_selected(scramble_font_size: Signal<String>, font_size: &str) -> bool {
