@@ -58,3 +58,21 @@
 #settings-toggle:checked + .gear-button + .settings-overlay {
   display: block;
 }
+
+@media (prefers-color-scheme: dark) {
+  .settings-overlay {
+    background: rgba(0, 0, 0, 0.7);
+  }
+
+  .settings-panel {
+    background: #1e1e1e;
+    color: #f0f0f0;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  }
+
+  .settings-panel select {
+    background: #2a2a2a;
+    color: #f0f0f0;
+    border: 1px solid #555;
+  }
+}

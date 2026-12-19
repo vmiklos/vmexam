@@ -2,6 +2,7 @@ package hu.vmiklos.rubik_scramble;
 
 import android.annotation.SuppressLint;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.ViewGroup;
@@ -15,19 +16,19 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewClientCompat;
 
 public class MainActivity extends AppCompatActivity
 {
+    private FrameLayout root;
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState)
     {
         super.onCreate(savedInstanceState);
-        WindowCompat
-            .getInsetsController(getWindow(), getWindow().getDecorView())
-            .setAppearanceLightStatusBars(true);
 
         final WebViewAssetLoader assetLoader =
             new WebViewAssetLoader.Builder()
@@ -35,7 +36,7 @@ public class MainActivity extends AppCompatActivity
                                 new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         WebView webView = new WebView(this);
         root.addView(webView, new FrameLayout.LayoutParams(
                                   ViewGroup.LayoutParams.MATCH_PARENT,
@@ -50,6 +51,8 @@ public class MainActivity extends AppCompatActivity
             return WindowInsetsCompat.CONSUMED;
         });
         ViewCompat.requestApplyInsets(root);
+
+        applyNightMode(getResources().getConfiguration());
 
         webView.setWebViewClient(new WebViewClientCompat() {
             @Override
@@ -79,5 +82,28 @@ public class MainActivity extends AppCompatActivity
         settings.setDomStorageEnabled(true);
 
         webView.loadUrl("https://appassets.androidplatform.net/index.html");
+    }
+
+    @Override public void onConfigurationChanged(Configuration newConfig)
+    {
+        super.onConfigurationChanged(newConfig);
+        applyNightMode(newConfig);
+    }
+
+    private void applyNightMode(Configuration config)
+    {
+        boolean night = (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) ==
+                        Configuration.UI_MODE_NIGHT_YES;
+        getWindow().setStatusBarColor(night ? 0xFF000000 : 0xFFFFFFFF);
+        getWindow().setNavigationBarColor(night ? 0xFF000000 : 0xFFFFFFFF);
+        WindowInsetsControllerCompat controller =
+            WindowCompat.getInsetsController(getWindow(),
+                                             getWindow().getDecorView());
+        controller.setAppearanceLightStatusBars(!night);
+        controller.setAppearanceLightNavigationBars(!night);
+        if (root != null)
+        {
+            root.setBackgroundColor(night ? 0xFF000000 : 0xFFFFFFFF);
+        }
     }
 }
