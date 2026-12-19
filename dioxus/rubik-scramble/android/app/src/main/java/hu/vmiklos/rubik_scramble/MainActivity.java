@@ -13,6 +13,7 @@ import android.widget.FrameLayout;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewClientCompat;
@@ -24,6 +25,9 @@ public class MainActivity extends AppCompatActivity
     protected void onCreate(Bundle savedInstanceState)
     {
         super.onCreate(savedInstanceState);
+        WindowCompat
+            .getInsetsController(getWindow(), getWindow().getDecorView())
+            .setAppearanceLightStatusBars(true);
 
         final WebViewAssetLoader assetLoader =
             new WebViewAssetLoader.Builder()
