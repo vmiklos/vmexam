@@ -1,0 +1,51 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+
+    <!-- Top shuffle arc -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#22C55E"
+        android:strokeWidth="12"
+        android:strokeLineCap="round"
+        android:pathData="M40,128a88,88 0 0 1 136,-72"/>
+
+    <!-- Top arrow -->
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M184,36l28,12l-24,16z"/>
+
+    <!-- Bottom shuffle arc -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#F97316"
+        android:strokeWidth="12"
+        android:strokeLineCap="round"
+        android:pathData="M216,128a88,88 0 0 1 -136,72"/>
+
+    <!-- Bottom arrow -->
+    <path
+        android:fillColor="#F97316"
+        android:pathData="M72,220l-28,-12l24,-16z"/>
+
+    <!-- Rubik's Cube base (centered) -->
+    <path
+        android:fillColor="#020617"
+        android:pathData="M92,92h72v72h-72z"/>
+
+    <!-- Cube stickers -->
+    <path android:fillColor="#22C55E" android:pathData="M98,98h18v18h-18z"/>
+    <path android:fillColor="#FACC15" android:pathData="M119,98h18v18h-18z"/>
+    <path android:fillColor="#3B82F6" android:pathData="M140,98h18v18h-18z"/>
+
+    <path android:fillColor="#EF4444" android:pathData="M98,119h18v18h-18z"/>
+    <path android:fillColor="#E5E7EB" android:pathData="M119,119h18v18h-18z"/>
+    <path android:fillColor="#22C55E" android:pathData="M140,119h18v18h-18z"/>
+
+    <path android:fillColor="#F97316" android:pathData="M98,140h18v18h-18z"/>
+    <path android:fillColor="#3B82F6" android:pathData="M119,140h18v18h-18z"/>
+    <path android:fillColor="#FACC15" android:pathData="M140,140h18v18h-18z"/>
+
+</vector>
