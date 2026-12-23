@@ -109,6 +109,7 @@ impl Arguments {
     }
 }
 
+#[derive(Clone, Copy)]
 struct ImageLayout {
     bb_width: PdfPoints,
     bb_height: PdfPoints,
@@ -116,24 +117,27 @@ struct ImageLayout {
     matrix: PdfMatrix,
 }
 
-fn create_grid(args: &Arguments, page: &mut PdfPage) -> anyhow::Result<()> {
+fn create_grid(
+    args: &Arguments,
+    page: &mut PdfPage,
+    page_size: PdfPagePaperSize,
+) -> anyhow::Result<()> {
     if args.debug {
-        let a4_size = PdfPagePaperSize::a4();
         if !args.a4 {
             page.objects_mut().create_path_object_line(
-                a4_size.width() / 2.0,
+                page_size.width() / 2.0,
                 PdfPoints::new(0.0),
-                a4_size.width() / 2.0,
-                a4_size.height(),
+                page_size.width() / 2.0,
+                page_size.height(),
                 PdfColor::new(255, 0, 0, 255),
                 PdfPoints::new(3.0),
             )?;
         }
         page.objects_mut().create_path_object_line(
             PdfPoints::new(0.0),
-            a4_size.height() / 2.0,
-            a4_size.width(),
-            a4_size.height() / 2.0,
+            page_size.height() / 2.0,
+            page_size.width(),
+            page_size.height() / 2.0,
             PdfColor::new(255, 0, 0, 255),
             PdfPoints::new(3.0),
         )?;
@@ -235,61 +239,55 @@ fn main() -> anyhow::Result<()> {
     let pdfium = Pdfium::default();
 
     let a4_size = PdfPagePaperSize::a4();
+    let landscape_size = a4_size.landscape();
+    let a4_to_a5 = a4_size.width().value / a4_size.height().value;
+
+    let page_size = a4_size;
+    // Larger top margin for the binding, no bottom margin since the calendar has one already.
+    let margin_side = PdfPoints::from_mm(20.0);
+    let margin_top = PdfPoints::from_mm(30.0);
+    let a4_margin_side = PdfPoints::new(margin_side.value * a4_to_a5);
+    let a4_margin_top = PdfPoints::new(margin_top.value * a4_to_a5);
+    let mut calendar_matrix = PdfMatrix::IDENTITY.scale(a4_to_a5, a4_to_a5)?;
+    let mut image_layout = ImageLayout {
+        bb_width: a4_size.width() - a4_margin_side * 2.0,
+        bb_height: a4_size.height() / 2.0 - a4_margin_top,
+        vertical_align: 0.0,
+        matrix: PdfMatrix::IDENTITY.translate(a4_margin_side, a4_size.height() / 2.0)?,
+    };
+
+    if !args.a4 {
+        let two_in_one = PdfMatrix::IDENTITY
+            .scale(a4_to_a5, a4_to_a5)?
+            .rotate_clockwise_degrees(90.0)?
+            .translate(PdfPoints::new(0.0), a4_size.height())?;
+        calendar_matrix = calendar_matrix * two_in_one;
+        image_layout.bb_width = landscape_size.width() - margin_side * 2.0;
+        image_layout.bb_height = landscape_size.height() - margin_top;
+        image_layout.matrix = PdfMatrix::IDENTITY.translate(margin_side, PdfPoints::new(0.0))?
+            * calendar_matrix
+            * PdfMatrix::IDENTITY.translate(a4_size.width() / 2.0, PdfPoints::new(0.0))?;
+    }
+    let even_shift = PdfMatrix::IDENTITY.translate(PdfPoints::new(0.0), -a4_size.height() / 2.0)?;
+
     let mut output_pdf = pdfium.create_new_pdf()?;
-    let mut page = output_pdf.pages_mut().create_page_at_end(a4_size)?;
-    create_grid(&args, &mut page)?;
+    let mut page = output_pdf.pages_mut().create_page_at_end(page_size)?;
+    create_grid(&args, &mut page, page_size)?;
 
     for month in 1..13 {
         println!("{month}...");
         let month_string = format!("{month:02}");
 
-        // Portrait A4 page: in A5 mode, the upper half contains the first calendar
-        // and the first image, the lower half the second ones. In A4 mode, each
-        // month gets its own page: the calendar in the upper half, the image below.
         let odd = month % 2 == 1;
         if (args.a4 || odd) && month > 1 {
-            page = output_pdf.pages_mut().create_page_at_end(a4_size)?;
-            create_grid(&args, &mut page)?;
+            page = output_pdf.pages_mut().create_page_at_end(page_size)?;
+            create_grid(&args, &mut page, page_size)?;
         }
 
-        let (calendar_matrix, image_layout) = if args.a4 {
-            let a4_to_a5 = a4_size.width().value / a4_size.height().value;
-            let margin = PdfPoints::from_mm(15.0);
-            let image_layout = ImageLayout {
-                bb_width: a4_size.width() - margin * 2.0,
-                bb_height: a4_size.height() / 2.0 - margin,
-                vertical_align: 0.5,
-                matrix: PdfMatrix::IDENTITY.translate(margin, a4_size.height() / 2.0)?,
-            };
-            (PdfMatrix::IDENTITY.scale(a4_to_a5, a4_to_a5)?, image_layout)
-        } else {
-            let landscape_size = a4_size.landscape();
-            // Larger top margin for the binding, no bottom margin since the calendar has one already.
-            let margin_side = PdfPoints::from_mm(20.0);
-            let margin_top = PdfPoints::from_mm(30.0);
-            let offset_y = if odd {
-                a4_size.height()
-            } else {
-                a4_size.height() / 2.0
-            };
-            let image_layout = ImageLayout {
-                bb_width: landscape_size.width() - margin_side * 2.0,
-                bb_height: landscape_size.height() - margin_top,
-                vertical_align: 0.0,
-                matrix: PdfMatrix::IDENTITY
-                    .translate(margin_side, PdfPoints::new(0.0))?
-                    .rotate_clockwise_degrees(90.0)?
-                    .scale(0.5, 0.5)?
-                    .translate(a4_size.width() / 2.0, offset_y)?,
-            };
-            (
-                PdfMatrix::IDENTITY
-                    .rotate_clockwise_degrees(90.0)?
-                    .scale(0.5, 0.5)?
-                    .translate(PdfPoints::new(0.0), offset_y)?,
-                image_layout,
-            )
-        };
+        if !args.a4 && !odd {
+            calendar_matrix = calendar_matrix * even_shift;
+            image_layout.matrix = image_layout.matrix * even_shift;
+        }
 
         // Handle the calendar part.
         make_month_calendar(
