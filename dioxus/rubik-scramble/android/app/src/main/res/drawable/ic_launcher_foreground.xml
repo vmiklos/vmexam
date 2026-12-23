@@ -12,10 +12,10 @@
         android:strokeLineCap="round"
         android:pathData="M40,128a88,88 0 0 1 136,-72"/>
 
-    <!-- Top arrow -->
+    <!-- Top arrow (forward, at end of top arc) -->
     <path
         android:fillColor="#22C55E"
-        android:pathData="M184,36l28,12l-24,16z"/>
+        android:pathData="M206.0,76.0 L163.8,74.3 L188.2,37.7 Z"/>
 
     <!-- Bottom shuffle arc -->
     <path
@@ -25,10 +25,10 @@
         android:strokeLineCap="round"
         android:pathData="M216,128a88,88 0 0 1 -136,72"/>
 
-    <!-- Bottom arrow -->
+    <!-- Bottom arrow (forward, at end of bottom arc) -->
     <path
         android:fillColor="#F97316"
-        android:pathData="M72,220l-28,-12l24,-16z"/>
+        android:pathData="M50.0,180.0 L92.2,181.7 L67.8,218.3 Z"/>
 
     <!-- Rubik's Cube base (centered) -->
     <path
