@@ -140,7 +140,7 @@ fn make_month_calendar<'a>(
     pdfium: &'a Pdfium,
     document: &mut PdfDocument<'a>,
     page: &mut PdfPage<'a>,
-    matrix: Option<PdfMatrix>,
+    matrix: PdfMatrix,
     month: &str,
 ) -> anyhow::Result<()> {
     let year_str = args.year.to_string();
@@ -179,14 +179,7 @@ fn make_month_calendar<'a>(
         .objects_mut()
         .copy_into_x_object_form_object(document)?;
     cal_object.move_to_page(page)?;
-
-    if let Some(matrix) = matrix {
-        cal_object.apply_matrix(matrix)?;
-    } else {
-        let a4_size = PdfPagePaperSize::a4();
-        let a4_to_a5 = a4_size.width().value / a4_size.height().value;
-        cal_object.scale(a4_to_a5, a4_to_a5)?;
-    }
+    cal_object.apply_matrix(matrix)?;
 
     Ok(())
 }
@@ -281,7 +274,8 @@ fn main() -> anyhow::Result<()> {
         }
 
         let (calendar_matrix, image_matrix) = if args.a4 {
-            (None, None)
+            let a4_to_a5 = a4_size.width().value / a4_size.height().value;
+            (PdfMatrix::IDENTITY.scale(a4_to_a5, a4_to_a5)?, None)
         } else {
             let offset_y = if odd {
                 a4_size.height()
@@ -294,7 +288,7 @@ fn main() -> anyhow::Result<()> {
                 .translate(PdfPoints::new(0.0), offset_y)?;
             let image_matrix =
                 calendar_matrix.translate(a4_size.width() / 2.0, PdfPoints::new(0.0))?;
-            (Some(calendar_matrix), Some(image_matrix))
+            (calendar_matrix, Some(image_matrix))
         };
 
         // Handle the calendar part.
