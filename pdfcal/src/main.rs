@@ -251,28 +251,29 @@ fn create_transforms(a4: bool) -> anyhow::Result<(PdfMatrix, ImageLayout)> {
     let landscape_size = a4_size.landscape();
     let a4_to_a5 = a4_size.width().value / a4_size.height().value;
 
+    let a5_scale = a4_to_a5 * a4_to_a5;
     // Larger top margin for the binding, no bottom margin since the calendar has one already.
-    let margin_side = PdfPoints::from_mm(20.0);
-    let margin_top = PdfPoints::from_mm(30.0);
-    let a4_margin_side = PdfPoints::new(margin_side.value * a4_to_a5);
-    let a4_margin_top = PdfPoints::new(margin_top.value * a4_to_a5);
+    let margin_side = PdfPoints::from_mm(10.0);
+    let margin_top = PdfPoints::from_mm(15.0);
     let mut calendar_matrix = PdfMatrix::IDENTITY.scale(a4_to_a5, a4_to_a5)?;
     let mut image_layout = ImageLayout {
-        bb_width: a4_size.width() - a4_margin_side * 2.0,
-        bb_height: a4_size.height() / 2.0 - a4_margin_top,
+        bb_width: a4_size.width() - margin_side * 2.0,
+        bb_height: a4_size.height() / 2.0 - margin_top,
         vertical_align: 0.0,
-        matrix: PdfMatrix::IDENTITY.translate(a4_margin_side, a4_size.height() / 2.0)?,
+        matrix: PdfMatrix::IDENTITY.translate(margin_side, a4_size.height() / 2.0)?,
     };
 
     if !a4 {
+        let a5_margin_side = PdfPoints::new(margin_side.value / a5_scale);
+        let a5_margin_top = PdfPoints::new(margin_top.value / a5_scale);
         let two_in_one = PdfMatrix::IDENTITY
             .scale(a4_to_a5, a4_to_a5)?
             .rotate_clockwise_degrees(90.0)?
             .translate(PdfPoints::new(0.0), a4_size.height())?;
         calendar_matrix = calendar_matrix * two_in_one;
-        image_layout.bb_width = landscape_size.width() - margin_side * 2.0;
-        image_layout.bb_height = landscape_size.height() - margin_top;
-        image_layout.matrix = PdfMatrix::IDENTITY.translate(margin_side, PdfPoints::new(0.0))?
+        image_layout.bb_width = landscape_size.width() - a5_margin_side * 2.0;
+        image_layout.bb_height = landscape_size.height() - a5_margin_top;
+        image_layout.matrix = PdfMatrix::IDENTITY.translate(a5_margin_side, PdfPoints::new(0.0))?
             * calendar_matrix
             * PdfMatrix::IDENTITY.translate(a4_size.width() / 2.0, PdfPoints::new(0.0))?;
     }
