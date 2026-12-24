@@ -20,6 +20,7 @@ use pdfium_render::prelude::PdfPageObjectCommon as _;
 use pdfium_render::prelude::PdfPageObjectsCommon as _;
 use pdfium_render::prelude::PdfPagePaperSize;
 use pdfium_render::prelude::PdfPoints;
+use pdfium_render::prelude::PdfRect;
 use pdfium_render::prelude::Pdfium;
 use std::ffi::OsStr;
 use std::io::Write as _;
@@ -227,6 +228,18 @@ fn make_month_image<'a>(
     let mut image_object = page.objects_mut().add_image_object(image_object)?;
     image_object.apply_matrix(layout.matrix)?;
     if args.debug {
+        let mut rect_object = page.objects_mut().create_path_object_rect(
+            PdfRect::new(
+                PdfPoints::new(0.0),
+                PdfPoints::new(0.0),
+                layout.bb_height,
+                layout.bb_width,
+            ),
+            Some(PdfColor::new(255, 0, 0, 255)),
+            Some(PdfPoints::new(3.0)),
+            None,
+        )?;
+        rect_object.apply_matrix(layout.matrix)?;
         println!("done");
     }
 
