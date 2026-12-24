@@ -233,16 +233,11 @@ fn make_month_image<'a>(
     Ok(())
 }
 
-fn main() -> anyhow::Result<()> {
-    let argv: Vec<String> = std::env::args().collect();
-    let args = Arguments::parse(&argv)?;
-    let pdfium = Pdfium::default();
-
+fn create_transforms(a4: bool) -> anyhow::Result<(PdfMatrix, ImageLayout)> {
     let a4_size = PdfPagePaperSize::a4();
     let landscape_size = a4_size.landscape();
     let a4_to_a5 = a4_size.width().value / a4_size.height().value;
 
-    let page_size = a4_size;
     // Larger top margin for the binding, no bottom margin since the calendar has one already.
     let margin_side = PdfPoints::from_mm(20.0);
     let margin_top = PdfPoints::from_mm(30.0);
@@ -256,7 +251,7 @@ fn main() -> anyhow::Result<()> {
         matrix: PdfMatrix::IDENTITY.translate(a4_margin_side, a4_size.height() / 2.0)?,
     };
 
-    if !args.a4 {
+    if !a4 {
         let two_in_one = PdfMatrix::IDENTITY
             .scale(a4_to_a5, a4_to_a5)?
             .rotate_clockwise_degrees(90.0)?
@@ -268,6 +263,18 @@ fn main() -> anyhow::Result<()> {
             * calendar_matrix
             * PdfMatrix::IDENTITY.translate(a4_size.width() / 2.0, PdfPoints::new(0.0))?;
     }
+
+    Ok((calendar_matrix, image_layout))
+}
+
+fn main() -> anyhow::Result<()> {
+    let argv: Vec<String> = std::env::args().collect();
+    let args = Arguments::parse(&argv)?;
+    let pdfium = Pdfium::default();
+
+    let a4_size = PdfPagePaperSize::a4();
+    let page_size = a4_size;
+    let (base_calendar_matrix, base_image_layout) = create_transforms(args.a4)?;
     let even_shift = PdfMatrix::IDENTITY.translate(PdfPoints::new(0.0), -a4_size.height() / 2.0)?;
 
     let mut output_pdf = pdfium.create_new_pdf()?;
@@ -284,6 +291,8 @@ fn main() -> anyhow::Result<()> {
             create_grid(&args, &mut page, page_size)?;
         }
 
+        let mut calendar_matrix = base_calendar_matrix;
+        let mut image_layout = base_image_layout;
         if !args.a4 && !odd {
             calendar_matrix = calendar_matrix * even_shift;
             image_layout.matrix = image_layout.matrix * even_shift;
