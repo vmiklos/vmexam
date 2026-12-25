@@ -4,9 +4,10 @@ Inspired by <http://www.unitconversion.org/unit_converter/typography.html>.
 
 Additional features:
 
-- supports the libreoffice UNO API's mm100
+- supports the collabora office UNO API's mm100
 - supports OOXML's EMU
-- possible to extend
+- supports device pixels, useful when e.g. measuring distance with kruler inside okular for PDF file
+  at 100% zoom, which doesn't use CSS pixels at a fixed 96 DPI
 
 Example usage:
 
