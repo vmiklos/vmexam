@@ -161,7 +161,8 @@ fn test_jwt_to_cookie_error() {
     };
     let config_dir = fs.join(".config").unwrap();
     config_dir.create_dir_all().unwrap();
-    let config_content = r#"jwt = "invalid""#;
+    let config_content = r#"jwt = "invalid"
+session = "0123456789abcdef0123456789abcdef""#;
     config_dir
         .join("strava-mirrorrc")
         .unwrap()
@@ -1014,6 +1015,30 @@ fn test_should_redownload_meta() {
 }
 
 #[test]
+fn test_jwt_to_cookie() {
+    // Given a valid JWT and a session value:
+    let ctx = Context {
+        fs: vfs::VfsPath::new(vfs::MemoryFS::new()),
+        network: Rc::new(TestNetwork {
+            responses: HashMap::new(),
+        }),
+        process: Rc::new(TestProcess::new(&[])),
+        time: Rc::new(TestTime::default()),
+    };
+    let config_content = std::fs::read_to_string("src/fixtures/strava-mirrorrc").unwrap();
+    let config: Config = toml::from_str(&config_content).unwrap();
+
+    // When creating the Cookie header value:
+    let cookie = jwt_to_cookie(&ctx, &config.jwt, &config.session).unwrap();
+
+    // Then it contains the remember token and the session cookie:
+    assert_eq!(
+        cookie,
+        "strava_remember_id=42; strava_remember_token=AAA.ewogICAgInN1YiI6ICI0MiIsCiAgICAiZXhwIjogMTc3ODEzODc3Ngp9.CCC; _strava4_session=0123456789abcdef0123456789abcdef"
+    );
+}
+
+#[test]
 fn test_run_set_jwt() {
     // Given a config with a comment and an old JWT:
     let fs = vfs::VfsPath::new(vfs::MemoryFS::new());
@@ -1093,4 +1118,86 @@ fn test_run_set_jwt_no_config() {
         .read_to_string(&mut config_content)
         .unwrap();
     assert_eq!(config_content, "jwt = \"new.jwt.value\"\n");
+}
+
+#[test]
+fn test_run_set_session() {
+    // Given a config with a comment and an old session:
+    let fs = vfs::VfsPath::new(vfs::MemoryFS::new());
+    let config_dir = fs.join(".config").unwrap();
+    config_dir.create_dir_all().unwrap();
+    config_dir
+        .join("strava-mirrorrc")
+        .unwrap()
+        .create_file()
+        .unwrap()
+        .write_all(b"# signed in as 42\nsession = \"old-session\"\n")
+        .unwrap();
+    let network = Rc::new(TestNetwork {
+        responses: HashMap::new(),
+    });
+    let time = Rc::new(TestTime::default());
+    let ctx = Context {
+        fs: fs.clone(),
+        network,
+        process: Rc::new(TestProcess::new(&[])),
+        time,
+    };
+
+    // When setting a new session:
+    let mut buf: std::io::Cursor<Vec<u8>> = std::io::Cursor::new(Vec::new());
+    let args = vec![
+        "strava-mirror".to_string(),
+        "--set-session".to_string(),
+        "new-session".to_string(),
+    ];
+    run(args, &mut buf, &ctx).unwrap();
+
+    // Then the config still has the comment, only the session is updated:
+    let config_path = fs.join(".config/strava-mirrorrc").unwrap();
+    let mut config_content = String::new();
+    config_path
+        .open_file()
+        .unwrap()
+        .read_to_string(&mut config_content)
+        .unwrap();
+    assert_eq!(
+        config_content,
+        "# signed in as 42\nsession = \"new-session\"\n"
+    );
+}
+
+#[test]
+fn test_run_set_session_no_config() {
+    // Given no config file yet:
+    let fs = vfs::VfsPath::new(vfs::MemoryFS::new());
+    let network = Rc::new(TestNetwork {
+        responses: HashMap::new(),
+    });
+    let time = Rc::new(TestTime::default());
+    let ctx = Context {
+        fs: fs.clone(),
+        network,
+        process: Rc::new(TestProcess::new(&[])),
+        time,
+    };
+
+    // When setting a new session:
+    let mut buf: std::io::Cursor<Vec<u8>> = std::io::Cursor::new(Vec::new());
+    let args = vec![
+        "strava-mirror".to_string(),
+        "--set-session".to_string(),
+        "new-session".to_string(),
+    ];
+    run(args, &mut buf, &ctx).unwrap();
+
+    // Then the config file is created with the new session:
+    let config_path = fs.join(".config/strava-mirrorrc").unwrap();
+    let mut config_content = String::new();
+    config_path
+        .open_file()
+        .unwrap()
+        .read_to_string(&mut config_content)
+        .unwrap();
+    assert_eq!(config_content, "session = \"new-session\"\n");
 }

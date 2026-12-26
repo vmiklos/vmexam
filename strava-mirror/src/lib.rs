@@ -77,6 +77,7 @@ pub struct Context {
 #[derive(::serde::Deserialize)]
 struct Config {
     jwt: String,
+    session: String,
 }
 
 /// Reads the config file.
@@ -91,7 +92,7 @@ fn read_config(ctx: &Context) -> anyhow::Result<Config> {
 }
 
 /// Parses the JWT to get a Cookie header value.
-fn jwt_to_cookie(ctx: &Context, jwt: &str) -> anyhow::Result<String> {
+fn jwt_to_cookie(ctx: &Context, jwt: &str, session: &str) -> anyhow::Result<String> {
     let parts: Vec<&str> = jwt.split('.').collect();
     if parts.len() != 3 {
         // Expected 'header.payload.signature'.
@@ -112,8 +113,8 @@ fn jwt_to_cookie(ctx: &Context, jwt: &str) -> anyhow::Result<String> {
         return Err(anyhow::anyhow!("JWT has expired"));
     }
     Ok(format!(
-        "strava_remember_id={}; strava_remember_token={}",
-        strava_remember_id, jwt
+        "strava_remember_id={}; strava_remember_token={}; _strava4_session={}",
+        strava_remember_id, jwt, session
     ))
 }
 
@@ -445,6 +446,24 @@ pub(crate) fn get_countries(ctx: &Context) -> anyhow::Result<Vec<QueriedActivity
     Ok(countries)
 }
 
+/// Writes one key/value pair to the config file, preserving existing content.
+fn set_config_value(ctx: &Context, key: &str, value: &str) -> anyhow::Result<()> {
+    let config_path = ctx.fs.join(".config/strava-mirrorrc")?;
+    let mut config_content = String::new();
+    if config_path.exists()? {
+        config_path
+            .open_file()?
+            .read_to_string(&mut config_content)?;
+    }
+    let mut config: toml_edit::DocumentMut = config_content.parse()?;
+    config[key] = toml_edit::value(value);
+    ctx.fs.join(".config")?.create_dir_all()?;
+    config_path
+        .create_file()?
+        .write_all(config.to_string().as_bytes())?;
+    Ok(())
+}
+
 /// Sets up logging so it has local time timestamp as a prefix.
 fn setup_logging(level: log::LevelFilter) -> anyhow::Result<()> {
     let mut builder = simplelog::ConfigBuilder::new();
@@ -483,6 +502,10 @@ pub struct Args {
     /// Write the given JWT to the config file and exit.
     #[arg(long, value_name = "JWT")]
     pub set_jwt: Option<String>,
+
+    /// Write the given _strava4_session cookie value to the config file and exit.
+    #[arg(long, value_name = "SESSION")]
+    pub set_session: Option<String>,
 }
 
 /// Mirrors your Strava activities.
@@ -540,20 +563,11 @@ pub fn run(
     }
 
     if let Some(jwt) = args.set_jwt {
-        let config_path = ctx.fs.join(".config/strava-mirrorrc")?;
-        let mut config_content = String::new();
-        if config_path.exists()? {
-            config_path
-                .open_file()?
-                .read_to_string(&mut config_content)?;
-        }
-        let mut config: toml_edit::DocumentMut = config_content.parse()?;
-        config["jwt"] = toml_edit::value(jwt);
-        ctx.fs.join(".config")?.create_dir_all()?;
-        config_path
-            .create_file()?
-            .write_all(config.to_string().as_bytes())?;
-        return Ok(());
+        return set_config_value(ctx, "jwt", &jwt);
+    }
+
+    if let Some(session) = args.set_session {
+        return set_config_value(ctx, "session", &session);
     }
 
     let home = &ctx.fs;
@@ -573,7 +587,7 @@ pub fn run(
         newest_mirrored_activity.map(|(d, _)| d.unix_timestamp())
     };
 
-    let cookie = jwt_to_cookie(ctx, &config.jwt)?;
+    let cookie = jwt_to_cookie(ctx, &config.jwt, &config.session)?;
     let options = MirrorActivityOptions {
         activities_dir: &activities_dir,
         cookie: &cookie,
