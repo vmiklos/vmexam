@@ -147,58 +147,37 @@ fn test_no_activities() {
 }
 
 #[test]
-fn test_jwt_to_cookie_error() {
-    // Given a config with an invalid JWT:
+fn test_cookie_header() {
+    // Given a config with only a session value:
+    struct CookieCheckNetwork;
+
+    impl Network for CookieCheckNetwork {
+        fn get(
+            &self,
+            url: &str,
+            headers: &HashMap<String, String>,
+        ) -> anyhow::Result<NetworkResponse> {
+            assert_eq!(
+                url,
+                "https://www.strava.com/athlete/training_activities?new_activity_only=false&page=1"
+            );
+            assert_eq!(
+                headers.get("Cookie").map(String::as_str),
+                Some("_strava4_session=0123456789abcdef0123456789abcdef")
+            );
+            Ok(NetworkResponse {
+                headers: HashMap::new(),
+                body: b"{\"models\":[]}".to_vec(),
+            })
+        }
+    }
+
     let fs = vfs::VfsPath::new(vfs::MemoryFS::new());
-    let responses = HashMap::new();
-    let network = Rc::new(TestNetwork { responses });
-    let time = Rc::new(TestTime::default());
     let ctx = Context {
         fs: fs.clone(),
-        network,
+        network: Rc::new(CookieCheckNetwork),
         process: Rc::new(TestProcess::new(&[])),
-        time,
-    };
-    let config_dir = fs.join(".config").unwrap();
-    config_dir.create_dir_all().unwrap();
-    let config_content = r#"jwt = "invalid"
-session = "0123456789abcdef0123456789abcdef""#;
-    config_dir
-        .join("strava-mirrorrc")
-        .unwrap()
-        .create_file()
-        .unwrap()
-        .write_all(config_content.as_bytes())
-        .unwrap();
-
-    // When mirroring activities:
-    let mut buf: std::io::Cursor<Vec<u8>> = std::io::Cursor::new(Vec::new());
-    let args = vec!["strava-mirror".to_string()];
-    let ret = run(args, &mut buf, &ctx);
-
-    // Then make sure there is a failure:
-    assert!(ret.is_err());
-    let err = ret.unwrap_err().to_string();
-    assert!(err.contains("JWT doesn't have 3 parts"));
-}
-
-#[test]
-fn test_jwt_to_cookie_expired() {
-    // Given a config with an expired JWT:
-    let fs = vfs::VfsPath::new(vfs::MemoryFS::new());
-    let responses = HashMap::new();
-    let network = Rc::new(TestNetwork { responses });
-    // Config's JWT expires on 2026-05-07, so set "now" to 2026-05-09.
-    let now = time::macros::datetime!(2026-05-09 12:00:00 UTC);
-    let time = Rc::new(TestTime {
-        now,
-        sleep_called: std::cell::Cell::new(false),
-    });
-    let ctx = Context {
-        fs: fs.clone(),
-        network,
-        process: Rc::new(TestProcess::new(&[])),
-        time,
+        time: Rc::new(TestTime::default()),
     };
     setup_config(&fs);
 
@@ -207,10 +186,8 @@ fn test_jwt_to_cookie_expired() {
     let args = vec!["strava-mirror".to_string()];
     let ret = run(args, &mut buf, &ctx);
 
-    // Then make sure there is a failure:
-    assert!(ret.is_err());
-    let err = ret.unwrap_err().to_string();
-    assert!(err.contains("JWT has expired"));
+    // Then the request used only the session cookie and succeeded:
+    assert!(ret.is_ok());
 }
 
 #[test]
@@ -1012,112 +989,6 @@ fn test_should_redownload_meta() {
     // Sport type change
     summary.sport_type = "Run".to_string();
     assert!(should_redownload_meta(&metadata, &summary));
-}
-
-#[test]
-fn test_jwt_to_cookie() {
-    // Given a valid JWT and a session value:
-    let ctx = Context {
-        fs: vfs::VfsPath::new(vfs::MemoryFS::new()),
-        network: Rc::new(TestNetwork {
-            responses: HashMap::new(),
-        }),
-        process: Rc::new(TestProcess::new(&[])),
-        time: Rc::new(TestTime::default()),
-    };
-    let config_content = std::fs::read_to_string("src/fixtures/strava-mirrorrc").unwrap();
-    let config: Config = toml::from_str(&config_content).unwrap();
-
-    // When creating the Cookie header value:
-    let cookie = jwt_to_cookie(&ctx, &config.jwt, &config.session).unwrap();
-
-    // Then it contains the remember token and the session cookie:
-    assert_eq!(
-        cookie,
-        "strava_remember_id=42; strava_remember_token=AAA.ewogICAgInN1YiI6ICI0MiIsCiAgICAiZXhwIjogMTc3ODEzODc3Ngp9.CCC; _strava4_session=0123456789abcdef0123456789abcdef"
-    );
-}
-
-#[test]
-fn test_run_set_jwt() {
-    // Given a config with a comment and an old JWT:
-    let fs = vfs::VfsPath::new(vfs::MemoryFS::new());
-    let config_dir = fs.join(".config").unwrap();
-    config_dir.create_dir_all().unwrap();
-    config_dir
-        .join("strava-mirrorrc")
-        .unwrap()
-        .create_file()
-        .unwrap()
-        .write_all(b"# signed in as 42\njwt = \"old.jwt.value\"\n")
-        .unwrap();
-    let network = Rc::new(TestNetwork {
-        responses: HashMap::new(),
-    });
-    let time = Rc::new(TestTime::default());
-    let ctx = Context {
-        fs: fs.clone(),
-        network,
-        process: Rc::new(TestProcess::new(&[])),
-        time,
-    };
-
-    // When setting a new JWT:
-    let mut buf: std::io::Cursor<Vec<u8>> = std::io::Cursor::new(Vec::new());
-    let args = vec![
-        "strava-mirror".to_string(),
-        "--set-jwt".to_string(),
-        "new.jwt.value".to_string(),
-    ];
-    run(args, &mut buf, &ctx).unwrap();
-
-    // Then the config still has the comment, only the JWT is updated:
-    let config_path = fs.join(".config/strava-mirrorrc").unwrap();
-    let mut config_content = String::new();
-    config_path
-        .open_file()
-        .unwrap()
-        .read_to_string(&mut config_content)
-        .unwrap();
-    assert_eq!(
-        config_content,
-        "# signed in as 42\njwt = \"new.jwt.value\"\n"
-    );
-}
-
-#[test]
-fn test_run_set_jwt_no_config() {
-    // Given no config file yet:
-    let fs = vfs::VfsPath::new(vfs::MemoryFS::new());
-    let network = Rc::new(TestNetwork {
-        responses: HashMap::new(),
-    });
-    let time = Rc::new(TestTime::default());
-    let ctx = Context {
-        fs: fs.clone(),
-        network,
-        process: Rc::new(TestProcess::new(&[])),
-        time,
-    };
-
-    // When setting a new JWT:
-    let mut buf: std::io::Cursor<Vec<u8>> = std::io::Cursor::new(Vec::new());
-    let args = vec![
-        "strava-mirror".to_string(),
-        "--set-jwt".to_string(),
-        "new.jwt.value".to_string(),
-    ];
-    run(args, &mut buf, &ctx).unwrap();
-
-    // Then the config file is created with the new JWT:
-    let config_path = fs.join(".config/strava-mirrorrc").unwrap();
-    let mut config_content = String::new();
-    config_path
-        .open_file()
-        .unwrap()
-        .read_to_string(&mut config_content)
-        .unwrap();
-    assert_eq!(config_content, "jwt = \"new.jwt.value\"\n");
 }
 
 #[test]

@@ -3,8 +3,8 @@
 Mirrors your Strava activities from <http://strava.com/> for backup purposes, incrementally.
 
 Compared to [strava-backup](https://github.com/pR0Ps/strava-backup), this tool uses the same REST
-endpoints as the website, using the JWT and session cookie. The problem with the API is that it
-broke on 2026-06-30 for the free tier.
+endpoints as the website, using the session cookie. The problem with the API is that it broke on
+2026-06-30 for the free tier.
 
 ## Installation
 
@@ -14,18 +14,16 @@ cargo install --git https://github.com/vmiklos/vmexam strava-mirror
 
 ## Usage
 
-Get your JWT and session values using:
+Get your session value using:
 
 - Go to strava.com in your web browser (e.g. Firefox), log in
 - Open dev-tools (F12)
 - Go to Storage -> Cookies -> strava.com
-- Look for a key named `strava_remember_token`: this is the JWT value (`jwt` in the config file)
 - Look for a key named `_strava4_session`: this is the session value (`session` in the config file)
 
-The configuration file is `~/.config/strava-mirrorrc`, to set these values:
+The configuration file is `~/.config/strava-mirrorrc`, to set this value:
 
 ```
-strava-mirror --set-jwt ...
 strava-mirror --set-session ...
 ```
 

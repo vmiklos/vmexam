@@ -11,14 +11,12 @@
 //! Mirrors your Strava activities.
 
 use anyhow::Context as _;
-use base64::Engine as _;
 use clap::Parser as _;
 use std::collections::HashMap;
 use std::io::Read as _;
 use std::io::Write as _;
 use std::rc::Rc;
 
-mod serde;
 mod stats;
 
 #[cfg(not(test))]
@@ -76,7 +74,6 @@ pub struct Context {
 /// Contents of the config file.
 #[derive(::serde::Deserialize)]
 struct Config {
-    jwt: String,
     session: String,
 }
 
@@ -89,33 +86,6 @@ fn read_config(ctx: &Context) -> anyhow::Result<Config> {
         .read_to_string(&mut config_content)?;
     let config: Config = toml::from_str(&config_content)?;
     Ok(config)
-}
-
-/// Parses the JWT to get a Cookie header value.
-fn jwt_to_cookie(ctx: &Context, jwt: &str, session: &str) -> anyhow::Result<String> {
-    let parts: Vec<&str> = jwt.split('.').collect();
-    if parts.len() != 3 {
-        // Expected 'header.payload.signature'.
-        return Err(anyhow::anyhow!("JWT doesn't have 3 parts"));
-    }
-    let payload_encoded = parts[1];
-    let payload_bytes = base64::prelude::BASE64_URL_SAFE_NO_PAD.decode(payload_encoded)?;
-    let jwt_payload: serde::Jwt = serde_json::from_slice(&payload_bytes)?;
-    let strava_remember_id = jwt_payload.sub;
-    let exp_datetime = ctx.time.to_local_offset(jwt_payload.exp)?;
-    let format = time::format_description::parse_borrowed::<1>(DISPLAY_TIMESTAMP_FORMAT)?;
-    let exp_formatted = exp_datetime
-        .format(&format)
-        .expect("OffsetDateTime::format() failed");
-    info!("JWT expires at {}", exp_formatted);
-    let now = ctx.time.now();
-    if exp_datetime <= now {
-        return Err(anyhow::anyhow!("JWT has expired"));
-    }
-    Ok(format!(
-        "strava_remember_id={}; strava_remember_token={}; _strava4_session={}",
-        strava_remember_id, jwt, session
-    ))
 }
 
 /// One .meta.json file in the mirrored activity list.
@@ -499,10 +469,6 @@ pub struct Args {
     #[arg(long)]
     pub full_history: bool,
 
-    /// Write the given JWT to the config file and exit.
-    #[arg(long, value_name = "JWT")]
-    pub set_jwt: Option<String>,
-
     /// Write the given _strava4_session cookie value to the config file and exit.
     #[arg(long, value_name = "SESSION")]
     pub set_session: Option<String>,
@@ -562,10 +528,6 @@ pub fn run(
         return Err(anyhow::anyhow!("unknown query: {}", query));
     }
 
-    if let Some(jwt) = args.set_jwt {
-        return set_config_value(ctx, "jwt", &jwt);
-    }
-
     if let Some(session) = args.set_session {
         return set_config_value(ctx, "session", &session);
     }
@@ -587,7 +549,7 @@ pub fn run(
         newest_mirrored_activity.map(|(d, _)| d.unix_timestamp())
     };
 
-    let cookie = jwt_to_cookie(ctx, &config.jwt, &config.session)?;
+    let cookie = format!("_strava4_session={}", config.session);
     let options = MirrorActivityOptions {
         activities_dir: &activities_dir,
         cookie: &cookie,
