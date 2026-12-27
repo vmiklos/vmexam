@@ -461,7 +461,7 @@ pub struct Args {
     #[arg(short, long)]
     pub quiet: bool,
 
-    /// Query stats from local activities. Valid values: 'countries', 'top-walks-by-time', 'top-walks-by-distance', 'top-walks-by-elevation', 'top-rides-by-time', 'top-rides-by-distance', 'top-rides-by-elevation', 'longest-rides-by-year', 'total-distance-by-year', 'activity-count-by-year', 'activity-type-breakdown', 'all'.
+    /// Query stats from local activities. Valid values: 'series', 'countries', 'top-walks-by-time', 'top-walks-by-distance', 'top-walks-by-elevation', 'top-rides-by-time', 'top-rides-by-distance', 'top-rides-by-elevation', 'longest-rides-by-year', 'total-distance-by-year', 'activity-count-by-year', 'activity-type-breakdown', 'all'.
     #[arg(long, value_name = "KIND")]
     pub query: Option<String>,
 
@@ -489,6 +489,9 @@ pub fn run(
     setup_logging(log_level)?;
 
     if let Some(query) = args.query {
+        if query == "series" {
+            return stats::query_series(ctx, stdout);
+        }
         if query == "countries" {
             return stats::query_countries(ctx, stdout);
         }

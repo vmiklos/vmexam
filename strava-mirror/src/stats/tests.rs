@@ -981,6 +981,149 @@ fn test_query_activity_type_breakdown() {
     assert_eq!(names, ["Ride", "Walk"]);
 }
 
+struct FixedTime {
+    now: time::OffsetDateTime,
+}
+
+impl Time for FixedTime {
+    fn now(&self) -> time::OffsetDateTime {
+        self.now
+    }
+
+    fn to_local_offset(&self, timestamp: i64) -> anyhow::Result<time::OffsetDateTime> {
+        Ok(time::OffsetDateTime::from_unix_timestamp(timestamp)?)
+    }
+
+    fn sleep(&self, _duration: std::time::Duration) {}
+}
+
+#[test]
+fn test_query_series() {
+    // Given activities in 2 consecutive calendar weeks, then a gap week (with only a
+    // too-short activity), then an older activity:
+    let fs = vfs::VfsPath::new(vfs::MemoryFS::new());
+    let activities_dir = fs
+        .join(".local/share/strava-mirror/activities/2026")
+        .unwrap();
+    activities_dir.create_dir_all().unwrap();
+    let contents = [
+        (
+            "2026-05-28T10-00-00Z_3.meta.json",
+            r#"{"id": 3, "name": "later in week 2", "start_time": "2026-05-28T10:00:00Z", "sport_type": "Walk", "moving_time_raw": 10000, "elapsed_time_raw": 10400, "distance_raw": 10000.0, "elevation_gain_raw": 500.0}"#,
+        ),
+        (
+            "2026-05-26T08-00-00Z_2.meta.json",
+            r#"{"id": 2, "name": "earlier in week 2", "start_time": "2026-05-26T08:00:00Z", "sport_type": "Walk", "moving_time_raw": 10000, "elapsed_time_raw": 10400, "distance_raw": 10000.0, "elevation_gain_raw": 500.0}"#,
+        ),
+        (
+            "2026-05-20T09-00-00Z_1.meta.json",
+            r#"{"id": 1, "name": "first in series", "start_time": "2026-05-20T09:00:00Z", "sport_type": "Walk", "moving_time_raw": 10000, "elapsed_time_raw": 10400, "distance_raw": 10000.0, "elevation_gain_raw": 500.0}"#,
+        ),
+        (
+            "2026-05-13T09-00-00Z_4.meta.json",
+            r#"{"id": 4, "name": "too short", "start_time": "2026-05-13T09:00:00Z", "sport_type": "Walk", "moving_time_raw": 30, "elapsed_time_raw": 40, "distance_raw": 10.0, "elevation_gain_raw": 0.0}"#,
+        ),
+        (
+            "2026-05-10T09-00-00Z_0.meta.json",
+            r#"{"id": 0, "name": "before the gap", "start_time": "2026-05-10T09:00:00Z", "sport_type": "Walk", "moving_time_raw": 10000, "elapsed_time_raw": 10400, "distance_raw": 10000.0, "elevation_gain_raw": 500.0}"#,
+        ),
+    ];
+    for (filename, content) in contents {
+        activities_dir
+            .join(filename)
+            .unwrap()
+            .create_file()
+            .unwrap()
+            .write_all(content.as_bytes())
+            .unwrap();
+    }
+    let ctx = Context {
+        fs: fs.clone(),
+        network: Rc::new(TestNetwork {
+            responses: HashMap::new(),
+        }),
+        process: Rc::new(TestProcess::new(&[])),
+        time: Rc::new(FixedTime {
+            // Saturday of the calendar week starting 2026-05-25.
+            now: time::macros::datetime!(2026-05-30 12:00:00 UTC),
+        }),
+    };
+    setup_config(&fs);
+
+    // When querying the series:
+    let mut buf: std::io::Cursor<Vec<u8>> = std::io::Cursor::new(Vec::new());
+    let args = vec![
+        "strava-mirror".to_string(),
+        "--query".to_string(),
+        "series".to_string(),
+    ];
+    run(args, &mut buf, &ctx).unwrap();
+
+    // Then 2 consecutive weeks are counted, starting with the first activity of the series.
+    let document = parse_html(buf);
+    let paragraph_sel = scraper::Selector::parse("h1#series + p").unwrap();
+    let paragraph = document.select(&paragraph_sel).next().unwrap();
+    let paragraph_text: String = paragraph.text().collect();
+    assert!(paragraph_text.contains(
+        "2 weeks in a row with at least one activity. The series started with 2026-05-20 09:00:00: "
+    ));
+    let link_sel = scraper::Selector::parse("h1#series + p a").unwrap();
+    let link = document.select(&link_sel).next().unwrap();
+    assert_eq!(
+        link.value().attr("href"),
+        Some("https://www.strava.com/activities/1")
+    );
+    assert_eq!(link.text().next().unwrap(), "first in series");
+}
+
+#[test]
+fn test_query_series_no_activity_this_week() {
+    // Given no activity in the current calendar week:
+    let fs = vfs::VfsPath::new(vfs::MemoryFS::new());
+    let activities_dir = fs
+        .join(".local/share/strava-mirror/activities/2026")
+        .unwrap();
+    activities_dir.create_dir_all().unwrap();
+    activities_dir
+        .join("2026-05-20T09-00-00Z_1.meta.json")
+        .unwrap()
+        .create_file()
+        .unwrap()
+        .write_all(b"{\"id\": 1, \"name\": \"old activity\", \"start_time\": \"2026-05-20T09:00:00Z\", \"sport_type\": \"Walk\", \"moving_time_raw\": 10000, \"elapsed_time_raw\": 10400, \"distance_raw\": 10000.0, \"elevation_gain_raw\": 500.0}")
+        .unwrap();
+    let ctx = Context {
+        fs: fs.clone(),
+        network: Rc::new(TestNetwork {
+            responses: HashMap::new(),
+        }),
+        process: Rc::new(TestProcess::new(&[])),
+        time: Rc::new(FixedTime {
+            now: time::macros::datetime!(2026-05-30 12:00:00 UTC),
+        }),
+    };
+    setup_config(&fs);
+
+    // When querying the series:
+    let mut buf: std::io::Cursor<Vec<u8>> = std::io::Cursor::new(Vec::new());
+    let args = vec![
+        "strava-mirror".to_string(),
+        "--query".to_string(),
+        "series".to_string(),
+    ];
+    run(args, &mut buf, &ctx).unwrap();
+
+    // Then the series is empty:
+    let document = parse_html(buf);
+    let paragraph_sel = scraper::Selector::parse("h1#series + p").unwrap();
+    let paragraph = document.select(&paragraph_sel).next().unwrap();
+    assert_eq!(
+        paragraph.text().collect::<String>(),
+        "0 weeks in a row with at least one activity."
+    );
+    let link_sel = scraper::Selector::parse("h1#series + p a").unwrap();
+    assert_eq!(document.select(&link_sel).count(), 0);
+}
+
 #[test]
 fn test_query_all() {
     // Given some activities:
@@ -1038,9 +1181,15 @@ fn test_query_all() {
     ];
     run(args, &mut buf, &ctx).unwrap();
 
-    // Then the result has 12 headings (1 table of contents + 11 sections).
+    // Then the result has 13 headings (1 table of contents + 12 sections), with Series before Countries.
     let document = parse_html(buf);
     let h1_selector = scraper::Selector::parse("h1").unwrap();
     let headings: Vec<_> = document.select(&h1_selector).collect();
-    assert_eq!(headings.len(), 12);
+    assert_eq!(headings.len(), 13);
+    assert_eq!(headings[1].text().next().unwrap(), "Series");
+    assert_eq!(headings[2].text().next().unwrap(), "Countries");
+    let toc_link_sel = scraper::Selector::parse("#table-of-contents + ul li a").unwrap();
+    let toc_links: Vec<_> = document.select(&toc_link_sel).collect();
+    assert_eq!(toc_links[0].value().attr("href"), Some("#series"));
+    assert_eq!(toc_links[1].value().attr("href"), Some("#countries"));
 }

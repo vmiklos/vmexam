@@ -519,6 +519,70 @@ fn get_activity_type_breakdown_content(
     Ok(markup)
 }
 
+/// Returns the Monday of the calendar week containing the given date.
+fn week_start(date: time::Date) -> time::Date {
+    let days_from_monday = i64::from(date.weekday().number_from_monday()) - 1;
+    date - time::Duration::days(days_from_monday)
+}
+
+/// Queries the current series of consecutive weeks with at least one activity.
+pub(crate) fn query_series(ctx: &Context, stdout: &mut dyn std::io::Write) -> anyhow::Result<()> {
+    let local_activities: Vec<ActivityMetadata> = get_local_activities(ctx)?
+        .into_iter()
+        .map(|(_, m)| m)
+        .collect();
+    let markup = get_series_content(local_activities, ctx.time.as_ref())?;
+    writeln!(stdout, "{}", wrap_in_page(markup).into_string())?;
+    Ok(())
+}
+
+/// Produces the HTML content for the current series of consecutive Monday-Sunday weeks,
+/// starting from the current week and walking backwards until a full week with no
+/// qualifying activity (at least 60 seconds of moving time) in local time.
+fn get_series_content(
+    mut local_activities: Vec<ActivityMetadata>,
+    time: &dyn Time,
+) -> anyhow::Result<maud::Markup> {
+    // Process oldest first so the first activity of each week is its earliest one.
+    local_activities.sort_by_key(|m| m.start_time);
+    let mut earliest_by_week: HashMap<time::Date, &ActivityMetadata> = HashMap::new();
+    for activity in &local_activities {
+        if activity.moving_time_raw < 60 {
+            continue;
+        }
+        let local = time.to_local_offset(activity.start_time.unix_timestamp())?;
+        let week = week_start(local.date());
+        earliest_by_week.entry(week).or_insert(activity);
+    }
+
+    let mut week = week_start(time.now().date());
+    let mut count = 0;
+    let mut first_activity = None;
+    while let Some(activity) = earliest_by_week.get(&week) {
+        count += 1;
+        first_activity = Some(*activity);
+        week -= time::Duration::days(7);
+    }
+
+    let format = time::format_description::parse_borrowed::<1>(DISPLAY_TIMESTAMP_FORMAT)?;
+    let markup = maud::html! {
+        h1 id="series" { "Series" }
+        p {
+            (count)
+            " weeks in a row with at least one activity."
+            @if let Some(activity) = first_activity {
+                " The series started with "
+                (time.to_local_offset(activity.start_time.unix_timestamp())?.format(&format)?)
+                ": "
+                a href=(format!("https://www.strava.com/activities/{}", activity.id)) {
+                    (activity.name)
+                }
+            }
+        }
+    };
+    Ok(markup)
+}
+
 /// Produces the HTML content for country statistics.
 fn get_countries_html_content(
     activities: Vec<QueriedActivity>,
@@ -615,6 +679,7 @@ pub(crate) fn query_all(ctx: &Context, stdout: &mut dyn std::io::Write) -> anyho
     let local_activities: Vec<ActivityMetadata> =
         activities.into_iter().map(|a| a.metadata).collect();
     let time = ctx.time.as_ref();
+    let series_content = get_series_content(local_activities.clone(), time)?;
     let top_walks_time_content = get_top_walks_by_time_content(local_activities.clone(), time)?;
     let top_walks_distance_content =
         get_top_walks_by_distance_content(local_activities.clone(), time)?;
@@ -634,6 +699,7 @@ pub(crate) fn query_all(ctx: &Context, stdout: &mut dyn std::io::Write) -> anyho
     let activity_type_breakdown_content = get_activity_type_breakdown_content(local_activities)?;
 
     let sections = [
+        ("series", "Series"),
         ("countries", "Countries"),
         ("top-walks-by-time", "Top walks by time"),
         ("top-walks-by-distance", "Top walks by distance"),
@@ -662,6 +728,7 @@ pub(crate) fn query_all(ctx: &Context, stdout: &mut dyn std::io::Write) -> anyho
 
     let combined_content = maud::html! {
         (toc)
+        (series_content)
         (countries_content)
         (top_walks_time_content)
         (top_walks_distance_content)
