@@ -72,3 +72,8 @@ caption string "%{7;0}[%c] mymachine %-w%{0;7}%n %t%{-}%+w"
 - <https://docs.fedoraproject.org/en-US/quick-docs/upgrading-fedora-offline/> for the package upgrades
 - <https://bugzilla.redhat.com/show_bug.cgi?id=2434810> matrix upgrade fails, commented with a
   workaround
+
+## Fedora 44 -> Fedora 45
+
+- <https://docs.fedoraproject.org/en-US/quick-docs/upgrading-fedora-offline/> for the package upgrades
+- libicuuc.so.77 is gone, need to rebuild osm-gimmisn
