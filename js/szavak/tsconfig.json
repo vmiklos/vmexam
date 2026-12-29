@@ -9,7 +9,6 @@
             "es2021"
         ],
 	"module": "es6",
-	"esModuleInterop": true,
-	"moduleResolution": "node"
+	"esModuleInterop": true
     }
 }

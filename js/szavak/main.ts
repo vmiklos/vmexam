@@ -58,11 +58,7 @@ async function refreshClick() {
     const wordElement = document.querySelector("#word") as HTMLElement;
 
     let valid = true;
-    const valid_letters = [
-        'a', 'á', 'b', 'c', 'd', 'e', 'é', 'f', 'g', 'h', 'i',
-        'í', 'j', 'k', 'l', 'm', 'n', 'o', 'ó', 'ö', 'ő', 'p',
-        'r', 's', 't', 'u', 'ú', 'ü', 'ű', 'v', 'z', '='
-    ];
+    const valid_letters = ["a", "e", "i", "í", "l", "m", "o", "ó", "="];
     const y_prefixes: string[] = []; // could be e.g. 'g'.
     for (let i = 0; i < window.wordList.length; i++) {
         const word = window.wordList[i];

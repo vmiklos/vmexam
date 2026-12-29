@@ -5,15 +5,17 @@
   "author": "Miklos Vajna",
   "license": "MIT",
   "dependencies": {
+    "@eslint/js": "10.0.1",
     "@types/canvas-confetti": "1.9.0",
-    "@types/node": "24.7.1",
-    "array-shuffle": "4.0.0",
-    "canvas-confetti": "1.9.3",
-    "eslint": "9.37.0",
+    "@types/node": "26.6.12",
+    "array-shuffle": "4.1.0",
+    "canvas-confetti": "1.9.4",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
     "ts-loader": "9.5.4",
-    "typescript": "5.9.3",
-    "typescript-eslint": "8.46.0",
-    "webpack": "5.104.1",
-    "webpack-cli": "6.0.1"
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.79.0",
+    "webpack": "5.114.5",
+    "webpack-cli": "8.0.0"
   }
 }
