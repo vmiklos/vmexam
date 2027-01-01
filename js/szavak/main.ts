@@ -14,6 +14,7 @@ declare global
         wordList: Array<string>|undefined;
         lastConfetti: number;
         lastCount: number;
+        lastWord: string;
     }
 }
 
@@ -44,6 +45,7 @@ async function refreshClick() {
 
         window.lastConfetti = now;
         window.lastCount = 0;
+        window.lastWord = "";
     }
     if (!window.wordList) {
         return;
@@ -58,6 +60,8 @@ async function refreshClick() {
     const wordElement = document.querySelector("#word") as HTMLElement;
 
     let valid = true;
+    let fallbackWord: string|undefined;
+    let chosenWord: string|undefined;
     const valid_letters = ["a", "e", "i", "í", "l", "m", "o", "ó", "t", "z", "="];
     const y_prefixes: string[] = []; // could be e.g. 'g'.
     for (let i = 0; i < window.wordList.length; i++) {
@@ -74,18 +78,31 @@ async function refreshClick() {
             }
         }
         if ((valid && word.length >= 2) || !filter) {
-            let prefix = "";
-            if (counter) {
-                window.lastCount += 1;
-                prefix = window.lastCount + ". ";
-                const listElement = document.querySelector("#list") as HTMLElement;
-                listElement.innerText += "\n" + word;
+            if (fallbackWord === undefined) {
+                fallbackWord = word;
             }
-            wordElement.innerHTML = prefix + word.replace(/=/g, "-");
-            wordElement.style.color = color;
-            break;
+            if (word !== window.lastWord) {
+                chosenWord = word;
+                break;
+            }
         }
         valid = true;
+    }
+    if (chosenWord === undefined) {
+        // Avoid showing nothing if there is only one possible word.
+        chosenWord = fallbackWord;
+    }
+    if (chosenWord !== undefined) {
+        window.lastWord = chosenWord;
+        let prefix = "";
+        if (counter) {
+            window.lastCount += 1;
+            prefix = window.lastCount + ". ";
+            const listElement = document.querySelector("#list") as HTMLElement;
+            listElement.innerText += "\n" + chosenWord;
+        }
+        wordElement.innerHTML = prefix + chosenWord.replace(/=/g, "-");
+        wordElement.style.color = color;
     }
 
     if (now - window.lastConfetti > confettiTimeout) {
@@ -103,7 +120,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const word = document.createElement("p");
     word.id = "word";
     word.style.position = "fixed";
-    word.style.font = "100px sans-serif";
+    word.style.font = "100px serif";
     word.style.top = "25%";
     word.style.left = "50%";
     word.style.transform = "translate(-50%, -50%)";
