@@ -33,10 +33,10 @@ enum Unit {
     Dpixel,
 }
 
-impl TryFrom<&str> for Unit {
-    type Error = anyhow::Error;
+impl std::str::FromStr for Unit {
+    type Err = anyhow::Error;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "inch" | "inches" => Ok(Unit::Inch),
             "point" | "points" => Ok(Unit::Point),
@@ -124,9 +124,9 @@ pub fn our_main(
         .context("amount is required")?;
     let amount: f64 = amount.parse()?;
     let from: &str = args.get_one::<String>("from").context("from is required")?;
-    let from: Unit = from.try_into()?;
+    let from: Unit = from.parse()?;
     let to: &str = args.get_one::<String>("to").context("to is required")?;
-    let to: Unit = to.try_into()?;
+    let to: Unit = to.parse()?;
     writeln!(stream, "{}", convert(amount, from, to, ctx)?)?;
     Ok(())
 }

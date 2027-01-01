@@ -7,6 +7,7 @@
 //! Tests the tpconv library crate.
 
 use super::*;
+use std::str::FromStr as _;
 
 const XRANDR_OUTPUT: &str = "eDP-1 connected primary 1920x1200+0+0 (normal left inverted right x axis y axis) 301mm x 188mm\n";
 
@@ -80,27 +81,27 @@ fn test_error() {
 
 #[test]
 fn test_units() {
-    assert_eq!(Unit::try_from("point").unwrap(), Unit::Point);
-    assert_eq!(Unit::try_from("twip").unwrap(), Unit::Twip);
-    assert_eq!(Unit::try_from("m").unwrap(), Unit::M);
-    assert_eq!(Unit::try_from("mm").unwrap(), Unit::Mm);
-    assert_eq!(Unit::try_from("mm100").unwrap(), Unit::Mm100);
-    assert_eq!(Unit::try_from("emu").unwrap(), Unit::Emu);
-    assert_eq!(Unit::try_from("pixel").unwrap(), Unit::Pixel);
-    assert_eq!(Unit::try_from("dpixel").unwrap(), Unit::Dpixel);
-    assert_eq!(Unit::try_from("dpixels").unwrap(), Unit::Dpixel);
-    assert!(Unit::try_from("yard").is_err());
+    assert_eq!(Unit::from_str("point").unwrap(), Unit::Point);
+    assert_eq!(Unit::from_str("twip").unwrap(), Unit::Twip);
+    assert_eq!(Unit::from_str("m").unwrap(), Unit::M);
+    assert_eq!(Unit::from_str("mm").unwrap(), Unit::Mm);
+    assert_eq!(Unit::from_str("mm100").unwrap(), Unit::Mm100);
+    assert_eq!(Unit::from_str("emu").unwrap(), Unit::Emu);
+    assert_eq!(Unit::from_str("pixel").unwrap(), Unit::Pixel);
+    assert_eq!(Unit::from_str("dpixel").unwrap(), Unit::Dpixel);
+    assert_eq!(Unit::from_str("dpixels").unwrap(), Unit::Dpixel);
+    assert!(Unit::from_str("yard").is_err());
 }
 
 #[test]
 fn test_unit_clone() {
-    let pixel = Unit::try_from("pixel").unwrap();
+    let pixel = Unit::from_str("pixel").unwrap();
     assert_eq!(pixel.clone(), Unit::Pixel);
 }
 
 #[test]
 fn test_unit_debug() {
-    let pixel = Unit::try_from("pixel").unwrap();
+    let pixel = Unit::from_str("pixel").unwrap();
     let ret = format!("{pixel:?}");
     assert_eq!(ret, "Pixel");
 }
